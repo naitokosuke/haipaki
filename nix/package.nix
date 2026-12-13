@@ -17,6 +17,7 @@ stdenv.mkDerivation {
     fileset = lib.fileset.unions [
       ../Package.swift
       ../Sources
+      ../Tests # SwiftPM needs every target's directory, even unbuilt ones
       ../Resources
     ];
   };
