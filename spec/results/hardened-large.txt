@@ -1,0 +1,27 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 79 and seed -4922820790513109542 with 4 workers on 4 cores with 3575MB heap and 64MB offheap memory [pid: 56] (Linux 6.18.44-fc-v1607 amd64, N/A 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /build/tmp.jDG9np4Z4y/MC.tla
+Parsing file /build/tmp.jDG9np4Z4y/Haipaki.tla
+Parsing file /tmp/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module Haipaki
+Semantic processing of module MC
+Starting... (2026-12-13 08:51:10)
+Implied-temporal checking--satisfiability problem has 1 branches.
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-13 08:51:10.
+Checking temporal properties for the current state space with 56169 total distinct states at (2026-12-13 08:51:13)
+Finished checking temporal properties in 00s at 2026-12-13 08:51:14
+Progress(12) at 2026-12-13 08:51:14: 668,876 states generated (668,876 s/min), 74,260 distinct states found (74,260 ds/min), 18,092 states left on queue.
+Progress(20) at 2026-12-13 08:51:16: 1,603,015 states generated, 130,982 distinct states found, 0 states left on queue.
+Checking temporal properties for the complete state space with 130982 total distinct states at (2026-12-13 08:51:16)
+Finished checking temporal properties in 00s at 2026-12-13 08:51:17
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 1.0E-8
+  based on the actual fingerprints:  val = 5.0E-10
+1603015 states generated, 130982 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 20.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 12 and the 95th percentile is 5).
+Finished in 07s at (2026-12-13 08:51:17)
