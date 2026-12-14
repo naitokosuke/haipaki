@@ -10,7 +10,6 @@ let
   json = pkgs.formats.json { };
   installer = pkgs.callPackage ./installer.nix { };
   agent = config.launchd.agents.haipaki or null;
-  configFile = "${config.xdg.configHome}/haipaki/config.json";
 
   # Checked with haipaki's own parser when the configuration builds, so that a
   # typo fails the build instead of stopping the agent at login.
@@ -43,9 +42,10 @@ in
         tap_window_ms = 200;
       };
       description = ''
-        Written to {file}`$XDG_CONFIG_HOME/haipaki/config.json` and checked with
-        `haipaki --check-config` when the configuration builds. Leave it empty to use the
-        defaults. See <https://github.com/naitokosuke/haipaki#config>.
+        The config, checked with `haipaki --check-config` when the configuration builds and
+        passed to the launchd agent by its store path, so a change restarts haipaki. Leave it
+        empty to have haipaki read {file}`~/.config/haipaki/config.json`, or use its defaults
+        if there is none. See <https://github.com/naitokosuke/haipaki#config>.
       '';
     };
 
@@ -71,6 +71,14 @@ in
       '';
     };
 
+    configFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      readOnly = true;
+      default = if cfg.settings == { } then null else checkedConfig;
+      defaultText = lib.literalMD "the checked {option}`programs.haipaki.settings`, or `null` when empty";
+      description = "The config file the launchd agent passes to haipaki.";
+    };
+
     launchd.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -86,10 +94,6 @@ in
       }
     ];
 
-    xdg.configFile."haipaki/config.json" = lib.mkIf (cfg.settings != { }) {
-      source = checkedConfig;
-    };
-
     # The package is not added to home.packages: a second haipaki.app under
     # ~/Applications/Home Manager Apps would have the same bundle identifier
     # and show up again in the Accessibility list.
@@ -98,8 +102,10 @@ in
       config = {
         ProgramArguments = [
           "${cfg.appPath}/Contents/MacOS/haipaki"
+        ]
+        ++ lib.optionals (cfg.configFile != null) [
           "--config"
-          configFile
+          "${cfg.configFile}"
         ];
         RunAtLoad = true;
         KeepAlive.SuccessfulExit = false;

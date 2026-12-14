@@ -36,7 +36,7 @@ The module:
 
 - copies `haipaki.app` out of the Nix store to `~/Applications/haipaki.app` and signs it there, only when the package or the identity changed,
 - starts it at login with a launchd agent, which logs to `~/Library/Logs/haipaki.log`,
-- writes `settings` to `~/.config/haipaki/config.json` and checks them with `haipaki --check-config` when the configuration builds.
+- checks `settings` with `haipaki --check-config` when the configuration builds, and passes them to the agent by their store path, so a change restarts haipaki. With no `settings`, haipaki reads `~/.config/haipaki/config.json` if there is one.
 
 macOS ties the Accessibility permission to the app's path and code signature. A build in the Nix store is signed ad hoc, so its signature changes with every update and the permission stops working. With `signing.identity`, the copy is signed with a certificate from your login keychain and keeps the permission across updates. Without it, or if signing fails, the copy is signed ad hoc and macOS asks again after each update of haipaki.
 
@@ -50,7 +50,7 @@ If haipaki was allowed before it was signed with the certificate, remove it from
 
 ## Config
 
-`~/.config/haipaki/config.json` (every field is optional):
+Set these in `programs.haipaki.settings`, or without the module in `~/.config/haipaki/config.json` (restart haipaki after editing it). Every field is optional:
 
 ```json
 {

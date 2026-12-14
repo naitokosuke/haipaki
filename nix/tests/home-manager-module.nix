@@ -31,16 +31,7 @@ let
               type = lib.types.attrsOf lib.types.unspecified;
               default = { };
             };
-            xdg = {
-              configHome = lib.mkOption { default = "/Users/me/.config"; };
-              stateHome = lib.mkOption { default = "/Users/me/.local/state"; };
-              configFile = lib.mkOption {
-                type = lib.types.attrsOf (
-                  lib.types.submodule { options.source = lib.mkOption { type = lib.types.path; }; }
-                );
-                default = { };
-              };
-            };
+            xdg.stateHome = lib.mkOption { default = "/Users/me/.local/state"; };
             launchd.agents = lib.mkOption {
               type = lib.types.attrsOf (
                 lib.types.submodule (
@@ -74,6 +65,7 @@ let
     }).config;
 
   plain = evaluate { };
+  configured = evaluate { settings.tap_window_ms = 150; };
   signed = evaluate {
     settings = {
       hyper_modifiers = [
@@ -92,6 +84,7 @@ let
   outOfRange = evaluate { settings.tap_window_ms = 5000; };
 
   activation = config: config.home.activation.haipaki;
+  configOf = config: config.programs.haipaki.configFile;
   expect =
     name: actual: expected:
     lib.assertMsg (
@@ -106,15 +99,20 @@ let
 in
 assert expect "agent arguments" plain.launchd.agents.haipaki.config.ProgramArguments [
   "/Users/me/Applications/haipaki.app/Contents/MacOS/haipaki"
-  "--config"
-  "/Users/me/.config/haipaki/config.json"
 ];
+assert expect "agent reads the checked config"
+  configured.launchd.agents.haipaki.config.ProgramArguments
+  [
+    "/Users/me/Applications/haipaki.app/Contents/MacOS/haipaki"
+    "--config"
+    "${configOf configured}"
+  ];
+assert expect "no config without settings" (configOf plain) null;
 assert expect "agent keeps running" plain.launchd.agents.haipaki.config.KeepAlive {
   SuccessfulExit = false;
 };
 assert expect "agent log" plain.launchd.agents.haipaki.config.StandardErrorPath
   "/Users/me/Library/Logs/haipaki.log";
-assert expect "no config without settings" (plain.xdg.configFile ? "haipaki/config.json") false;
 assert expect "runs between the write boundary and the agents"
   (with activation plain; {
     inherit before after;
@@ -139,12 +137,12 @@ assert expect "macOS only" (map (a: a.assertion) plain.assertions) [
 pkgs.runCommand "haipaki-home-manager-module-test"
   {
     nativeBuildInputs = [ pkgs.jq ];
-    written = signed.xdg.configFile."haipaki/config.json".source;
-    typo = pkgs.testers.testBuildFailure typo.xdg.configFile."haipaki/config.json".source;
-    outOfRange = pkgs.testers.testBuildFailure outOfRange.xdg.configFile."haipaki/config.json".source;
+    written = configOf configured;
+    typo = pkgs.testers.testBuildFailure (configOf typo);
+    outOfRange = pkgs.testers.testBuildFailure (configOf outOfRange);
   }
   ''
-    jq -e '.tap_window_ms == 150 and (.hyper_modifiers | length == 4)' "$written"
+    jq -e '. == {tap_window_ms: 150}' "$written"
     grep -F 'unknown field "tap_windw_ms"' "$typo/testBuildFailure.log"
     grep -F 'tap_window_ms must be between 1 and 1000' "$outOfRange/testBuildFailure.log"
     touch "$out"
