@@ -6,18 +6,11 @@
 }:
 
 # Evaluates the home-manager module against stand-ins for the home-manager
-# options it uses, and builds the config files it writes. The installer has
-# its own test (installer.nix).
+# options it uses, and builds the config files it writes.
 let
-  hmLib = lib.extend (
-    _: _: {
-      hm.dag.entryBetween = before: after: data: { inherit before after data; };
-    }
-  );
   evaluate =
     haipaki:
     (lib.evalModules {
-      specialArgs.lib = hmLib;
       modules = [
         module
         {
@@ -27,11 +20,10 @@ let
               default = [ ];
             };
             home.homeDirectory = lib.mkOption { default = "/Users/me"; };
-            home.activation = lib.mkOption {
-              type = lib.types.attrsOf lib.types.unspecified;
-              default = { };
+            home.packages = lib.mkOption {
+              type = lib.types.listOf lib.types.package;
+              default = [ ];
             };
-            xdg.stateHome = lib.mkOption { default = "/Users/me/.local/state"; };
             launchd.agents = lib.mkOption {
               type = lib.types.attrsOf (
                 lib.types.submodule (
@@ -66,44 +58,27 @@ let
 
   plain = evaluate { };
   configured = evaluate { settings.tap_window_ms = 150; };
-  signed = evaluate {
-    settings = {
-      hyper_modifiers = [
-        "control"
-        "option"
-        "command"
-        "shift"
-      ];
-      tap_window_ms = 150;
-    };
-    signing.identity = "haipaki local signing";
-    appPath = "/Users/me/Applications/Tools/haipaki.app";
-    launchd.enable = false;
-  };
+  noAgent = evaluate { launchd.enable = false; };
+  removed = evaluate { signing.identity = "haipaki local signing"; };
   typo = evaluate { settings.tap_windw_ms = 150; };
   outOfRange = evaluate { settings.tap_window_ms = 5000; };
 
-  activation = config: config.home.activation.haipaki;
   configOf = config: config.programs.haipaki.configFile;
   expect =
     name: actual: expected:
     lib.assertMsg (
       actual == expected
     ) "${name}: expected ${builtins.toJSON expected}, got ${builtins.toJSON actual}";
-  contains =
-    name: text: part:
-    lib.assertMsg (lib.hasInfix part text) "${name}: ${part} is missing";
-  lacks =
-    name: text: part:
-    lib.assertMsg (!lib.hasInfix part text) "${name}: ${part} is there";
+  app = "${package}/Applications/haipaki.app/Contents/MacOS/haipaki";
+  failedAssertions = config: map (a: a.message) (lib.filter (a: !a.assertion) config.assertions);
 in
 assert expect "agent arguments" plain.launchd.agents.haipaki.config.ProgramArguments [
-  "/Users/me/Applications/haipaki.app/Contents/MacOS/haipaki"
+  app
 ];
 assert expect "agent reads the checked config"
   configured.launchd.agents.haipaki.config.ProgramArguments
   [
-    "/Users/me/Applications/haipaki.app/Contents/MacOS/haipaki"
+    app
     "--config"
     "${configOf configured}"
   ];
@@ -113,27 +88,14 @@ assert expect "agent keeps running" plain.launchd.agents.haipaki.config.KeepAliv
 };
 assert expect "agent log" plain.launchd.agents.haipaki.config.StandardErrorPath
   "/Users/me/Library/Logs/haipaki.log";
-assert expect "runs between the write boundary and the agents"
-  (with activation plain; {
-    inherit before after;
-  })
-  {
-    before = [ "setupLaunchAgents" ];
-    after = [ "writeBoundary" ];
-  };
-assert contains "installer" (activation plain).data "/bin/haipaki-install";
-assert contains "ad hoc" (activation plain).data "--identity -";
-assert contains "plain label" (activation plain).data "--label org.nix-community.home.haipaki";
-assert contains "stamp" (activation plain).data
-  "--stamp /Users/me/.local/state/haipaki/installed-from";
-assert contains "identity" (activation signed).data "--identity 'haipaki local signing'";
-assert contains "app path" (activation signed).data
-  "--dest /Users/me/Applications/Tools/haipaki.app";
-assert lacks "no agent" (activation signed).data "--label";
-assert expect "agent off" (signed.launchd.agents ? haipaki) false;
-assert expect "macOS only" (map (a: a.assertion) plain.assertions) [
-  pkgs.stdenv.hostPlatform.isDarwin
-];
+assert expect "installed with the other packages" plain.home.packages [ package ];
+assert expect "agent off" (noAgent.launchd.agents ? haipaki) false;
+assert lib.assertMsg (lib.any (lib.hasInfix "programs.haipaki.signing.identity") (
+  failedAssertions removed
+)) "a removed option is an error";
+assert expect "macOS only" (failedAssertions plain) (
+  lib.optional (!pkgs.stdenv.hostPlatform.isDarwin) "programs.haipaki: haipaki runs only on macOS."
+);
 pkgs.runCommand "haipaki-home-manager-module-test"
   {
     nativeBuildInputs = [ pkgs.jq ];

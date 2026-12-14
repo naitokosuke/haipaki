@@ -8,8 +8,6 @@ self:
 let
   cfg = config.programs.haipaki;
   json = pkgs.formats.json { };
-  installer = pkgs.callPackage ./installer.nix { };
-  agent = config.launchd.agents.haipaki or null;
 
   # Checked with haipaki's own parser when the configuration builds, so that a
   # typo fails the build instead of stopping the agent at login.
@@ -19,6 +17,16 @@ let
   '';
 in
 {
+  imports = [
+    (lib.mkRemovedOptionModule [ "programs" "haipaki" "appPath" ] ''
+      haipaki now runs from the Nix store, as other apps installed with Nix do.
+    '')
+    (lib.mkRemovedOptionModule [ "programs" "haipaki" "signing" "identity" ] ''
+      haipaki is no longer copied out of the Nix store and signed. macOS asks for the
+      Accessibility permission again after each update of haipaki.
+    '')
+  ];
+
   options.programs.haipaki = {
     enable = lib.mkEnableOption "haipaki, which turns Caps Lock into a Hyper key";
 
@@ -26,7 +34,7 @@ in
       type = lib.types.package;
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.haipaki;
       defaultText = lib.literalExpression "haipaki.packages.\${system}.haipaki";
-      description = "The haipaki package. Its app is copied to {option}`programs.haipaki.appPath`.";
+      description = "The haipaki package. The launchd agent runs the app in it.";
     };
 
     settings = lib.mkOption {
@@ -46,28 +54,6 @@ in
         passed to the launchd agent by its store path, so a change restarts haipaki. Leave it
         empty to have haipaki read {file}`~/.config/haipaki/config.json`, or use its defaults
         if there is none. See <https://github.com/naitokosuke/haipaki#config>.
-      '';
-    };
-
-    appPath = lib.mkOption {
-      type = lib.types.str;
-      default = "${config.home.homeDirectory}/Applications/haipaki.app";
-      defaultText = lib.literalExpression ''"''${config.home.homeDirectory}/Applications/haipaki.app"'';
-      description = ''
-        Where the app is copied and signed. macOS ties the Accessibility permission to this
-        path and to the signature, so it has to stay the same.
-      '';
-    };
-
-    signing.identity = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "haipaki local signing";
-      description = ''
-        The name or SHA-1 hash of a code-signing identity in the login keychain, such as a
-        self-signed certificate made with Keychain Access. With an identity, the
-        Accessibility permission survives updates. Without one, or if signing fails, the
-        app is signed ad hoc and macOS asks for the permission again after each update.
       '';
     };
 
@@ -94,14 +80,19 @@ in
       }
     ];
 
-    # The package is not added to home.packages: a second haipaki.app under
-    # ~/Applications/Home Manager Apps would have the same bundle identifier
-    # and show up again in the Accessibility list.
+    # Puts the haipaki command and, through home-manager's app handling,
+    # haipaki.app under ~/Applications/Home Manager Apps, where it can be found
+    # in System Settings.
+    home.packages = [ cfg.package ];
+
+    # The agent runs the app from the store, so a new build changes the agent
+    # and home-manager restarts it. macOS asks for Accessibility again then:
+    # the build is signed ad hoc, and the permission is tied to its signature.
     launchd.agents.haipaki = lib.mkIf cfg.launchd.enable {
       enable = true;
       config = {
         ProgramArguments = [
-          "${cfg.appPath}/Contents/MacOS/haipaki"
+          "${cfg.package}/Applications/haipaki.app/Contents/MacOS/haipaki"
         ]
         ++ lib.optionals (cfg.configFile != null) [
           "--config"
@@ -114,19 +105,5 @@ in
       };
     };
 
-    # Before setupLaunchAgents, so that a new agent starts the installed copy.
-    home.activation.haipaki = lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ] ''
-      run ${lib.getExe installer} \
-        --source ${lib.escapeShellArg "${cfg.package}/Applications/haipaki.app"} \
-        --dest ${lib.escapeShellArg cfg.appPath} \
-        --identity ${
-          lib.escapeShellArg (if cfg.signing.identity == null then "-" else cfg.signing.identity)
-        } \
-        --stamp ${lib.escapeShellArg "${config.xdg.stateHome}/haipaki/installed-from"} ${
-          lib.optionalString (
-            agent != null && agent.enable
-          ) "--label ${lib.escapeShellArg agent.config.Label}"
-        }
-    '';
   };
 }

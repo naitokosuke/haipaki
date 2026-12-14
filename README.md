@@ -27,26 +27,21 @@ Turn Caps Lock into a Hyper key on macOS, built and managed with Nix.
 ```nix
 programs.haipaki = {
   enable = true;
-  signing.identity = "haipaki local signing";
   settings.tap_window_ms = 200;
 };
 ```
 
-The module:
+The module only declares things; it runs no scripts of its own when you switch. It:
 
-- copies `haipaki.app` out of the Nix store to `~/Applications/haipaki.app` and signs it there, only when the package or the identity changed,
-- starts it at login with a launchd agent, which logs to `~/Library/Logs/haipaki.log`,
+- adds haipaki to `home.packages`, so home-manager puts `haipaki.app` under `~/Applications/Home Manager Apps` with your other apps,
+- starts the app in the Nix store at login with a launchd agent, which logs to `~/Library/Logs/haipaki.log`. A new build changes the agent, so home-manager restarts it,
 - checks `settings` with `haipaki --check-config` when the configuration builds, and passes them to the agent by their store path, so a change restarts haipaki. With no `settings`, haipaki reads `~/.config/haipaki/config.json` if there is one.
 
-macOS ties the Accessibility permission to the app's path and code signature. A build in the Nix store is signed ad hoc, so its signature changes with every update and the permission stops working. With `signing.identity`, the copy is signed with a certificate from your login keychain and keeps the permission across updates. Without it, or if signing fails, the copy is signed ad hoc and macOS asks again after each update of haipaki.
+### Accessibility
 
-### Setting up, once per Mac
+Allow haipaki in System Settings › Privacy & Security › Accessibility after the first switch. haipaki checks every second and starts as soon as it is allowed.
 
-1. In Keychain Access, choose Keychain Access › Certificate Assistant › Create a Certificate. Name it `haipaki local signing`, choose Identity Type "Self Signed Root" and Certificate Type "Code Signing", and create it in the login keychain.
-2. Switch to the configuration. The first time codesign uses the certificate, macOS asks whether it may use the key; choose Always Allow.
-3. Allow haipaki in System Settings › Privacy & Security › Accessibility. haipaki checks every second and starts as soon as it is allowed.
-
-If haipaki was allowed before it was signed with the certificate, remove it from the Accessibility list with the minus button and allow it again.
+macOS ties the permission to the app's code signature. A Nix build is signed ad hoc, so its signature changes with every new build of haipaki and macOS asks again, as it does for other apps built with Nix. When that happens, remove the old haipaki from the list with the minus button and allow the new one. Changing `settings` does not rebuild the app and keeps the permission.
 
 ## Config
 
@@ -82,7 +77,7 @@ Unknown fields are an error, so a typo is caught by `haipaki --check-config` ins
 
 ```sh
 nix build            # result/Applications/haipaki.app (aarch64-darwin)
-nix flake check      # TLC model check, state-machine tests, installer and module tests (also on Linux)
+nix flake check      # TLC model check, state-machine tests and module test (also on Linux)
 nix run .#check-spec # model check and refresh spec/results
 nix fmt -- <files>   # nixfmt
 ```
