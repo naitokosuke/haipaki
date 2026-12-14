@@ -1,0 +1,65 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 84 and seed 5679618808282281221 with 4 workers on 4 cores with 3040MB heap and 64MB offheap memory [pid: 4130] (Linux 6.18.44-fc-v1607 amd64, N/A 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /tmp/tmp.K3VaulpY5L/MC.tla
+Parsing file /tmp/tmp.K3VaulpY5L/Haipaki.tla
+Parsing file /tmp/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module Haipaki
+Semantic processing of module MC
+Starting... (2026-12-14 06:53:14)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-14 06:53:14.
+Error: Invariant NeverHyper is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ osKeys = {}
+/\ gInjected = FALSE
+/\ out = [ post |-> "none",
+  hyper |-> FALSE,
+  pass |-> "none",
+  observed |-> FALSE,
+  flags |-> {} ]
+/\ capsExpired = FALSE
+/\ hyper = "Idle"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> FALSE]
+/\ capsDirty = FALSE
+/\ gCapsClean = FALSE
+/\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
+/\ gCapsSeen = FALSE
+
+State 2: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+/\ osKeys = {}
+/\ gInjected = FALSE
+/\ out = [ post |-> "none",
+  hyper |-> FALSE,
+  pass |-> "none",
+  observed |-> TRUE,
+  flags |-> {} ]
+/\ capsExpired = FALSE
+/\ hyper = "Pending"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> FALSE]
+/\ capsDirty = FALSE
+/\ gCapsClean = TRUE
+/\ phys = [caps |-> TRUE, keys |-> {}, mods |-> {}]
+/\ gCapsSeen = TRUE
+
+State 3: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+/\ osKeys = {"k"}
+/\ gInjected = FALSE
+/\ out = [ post |-> "none",
+  hyper |-> TRUE,
+  pass |-> "key",
+  observed |-> TRUE,
+  flags |-> {"ctrl", "opt", "cmd"} ]
+/\ capsExpired = FALSE
+/\ hyper = "Chord"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> FALSE]
+/\ capsDirty = TRUE
+/\ gCapsClean = FALSE
+/\ phys = [caps |-> TRUE, keys |-> {"k"}, mods |-> {}]
+/\ gCapsSeen = TRUE
+
+138 states generated, 109 distinct states found, 90 states left on queue.
+The depth of the complete state graph search is 5.
+The average outdegree of the complete state graph is 8 (minimum is 3, the maximum 10 and the 95th percentile is 10).
+Finished in 00s at (2026-12-14 06:53:14)

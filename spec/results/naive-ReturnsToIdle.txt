@@ -1,0 +1,151 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 120 and seed 1771276488385186920 with 4 workers on 4 cores with 3040MB heap and 64MB offheap memory [pid: 4389] (Linux 6.18.44-fc-v1607 amd64, N/A 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /tmp/tmp.K3VaulpY5L/MC.tla
+Parsing file /tmp/tmp.K3VaulpY5L/Haipaki.tla
+Parsing file /tmp/Naturals.tla
+Semantic processing of module Naturals
+Semantic processing of module Haipaki
+Semantic processing of module MC
+Starting... (2026-12-14 06:53:19)
+Implied-temporal checking--satisfiability problem has 1 branches.
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-14 06:53:20.
+Progress(14) at 2026-12-14 06:53:21: 389,829 states generated, 36,552 distinct states found, 0 states left on queue.
+Checking temporal properties for the complete state space with 36552 total distinct states at (2026-12-14 06:53:21)
+Error: Temporal properties were violated.
+
+Error: The following behavior constitutes a counter-example:
+
+State 1: <Initial predicate>
+/\ osKeys = {}
+/\ gInjected = FALSE
+/\ out = [ post |-> "none",
+  hyper |-> FALSE,
+  pass |-> "none",
+  observed |-> FALSE,
+  flags |-> {} ]
+/\ capsExpired = FALSE
+/\ hyper = "Idle"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> FALSE]
+/\ capsDirty = FALSE
+/\ gCapsClean = FALSE
+/\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
+/\ gCapsSeen = FALSE
+
+State 2: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+/\ osKeys = {}
+/\ gInjected = FALSE
+/\ out = [ post |-> "none",
+  hyper |-> FALSE,
+  pass |-> "none",
+  observed |-> TRUE,
+  flags |-> {} ]
+/\ capsExpired = FALSE
+/\ hyper = "Pending"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> FALSE]
+/\ capsDirty = FALSE
+/\ gCapsClean = TRUE
+/\ phys = [caps |-> TRUE, keys |-> {}, mods |-> {}]
+/\ gCapsSeen = TRUE
+
+State 3: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+/\ osKeys = {}
+/\ gInjected = FALSE
+/\ out = [ post |-> "none",
+  hyper |-> FALSE,
+  pass |-> "none",
+  observed |-> FALSE,
+  flags |-> {} ]
+/\ capsExpired = FALSE
+/\ hyper = "Pending"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> TRUE]
+/\ capsDirty = FALSE
+/\ gCapsClean = TRUE
+/\ phys = [caps |-> TRUE, keys |-> {}, mods |-> {}]
+/\ gCapsSeen = TRUE
+
+State 4: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+/\ osKeys = {}
+/\ gInjected = FALSE
+/\ out = [ post |-> "none",
+  hyper |-> FALSE,
+  pass |-> "f18",
+  observed |-> FALSE,
+  flags |-> {} ]
+/\ capsExpired = FALSE
+/\ hyper = "Pending"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> TRUE]
+/\ capsDirty = FALSE
+/\ gCapsClean = TRUE
+/\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
+/\ gCapsSeen = TRUE
+
+State 5: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+/\ osKeys = {}
+/\ gInjected = FALSE
+/\ out = [ post |-> "none",
+  hyper |-> FALSE,
+  pass |-> "none",
+  observed |-> FALSE,
+  flags |-> {} ]
+/\ capsExpired = FALSE
+/\ hyper = "Pending"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> FALSE]
+/\ capsDirty = FALSE
+/\ gCapsClean = TRUE
+/\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
+/\ gCapsSeen = TRUE
+
+State 6: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+/\ osKeys = {}
+/\ gInjected = TRUE
+/\ out = [ post |-> "none",
+  hyper |-> TRUE,
+  pass |-> "synthetic",
+  observed |-> TRUE,
+  flags |-> {"ctrl", "opt", "cmd"} ]
+/\ capsExpired = FALSE
+/\ hyper = "Chord"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> FALSE]
+/\ capsDirty = TRUE
+/\ gCapsClean = TRUE
+/\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
+/\ gCapsSeen = TRUE
+
+State 7: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+/\ osKeys = {}
+/\ gInjected = TRUE
+/\ out = [ post |-> "none",
+  hyper |-> FALSE,
+  pass |-> "none",
+  observed |-> FALSE,
+  flags |-> {} ]
+/\ capsExpired = FALSE
+/\ hyper = "Chord"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> TRUE]
+/\ capsDirty = TRUE
+/\ gCapsClean = TRUE
+/\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
+/\ gCapsSeen = TRUE
+
+State 8: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+/\ osKeys = {}
+/\ gInjected = TRUE
+/\ out = [ post |-> "none",
+  hyper |-> FALSE,
+  pass |-> "none",
+  observed |-> FALSE,
+  flags |-> {} ]
+/\ capsExpired = FALSE
+/\ hyper = "Chord"
+/\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> FALSE]
+/\ capsDirty = TRUE
+/\ gCapsClean = TRUE
+/\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
+/\ gCapsSeen = TRUE
+
+Back to state 6: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+
+Finished checking temporal properties in 00s at 2026-12-14 06:53:21
+389829 states generated, 36552 distinct states found, 0 states left on queue.
+Finished in 01s at (2026-12-14 06:53:21)
