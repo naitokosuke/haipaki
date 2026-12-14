@@ -21,11 +21,22 @@
         default = haipaki;
       });
 
+      homeManagerModules.default = import ./nix/home-manager.nix self;
+
       checks = forSystems allSystems (
         pkgs:
         {
           spec = pkgs.callPackage ./nix/spec-check.nix { };
           core-tests = pkgs.callPackage ./nix/core-tests.nix { };
+          installer = pkgs.callPackage ./nix/tests/installer.nix {
+            installer = pkgs.callPackage ./nix/installer.nix { };
+          };
+          # On Linux the package is the command line alone, enough to check
+          # the config the module writes.
+          home-manager-module = pkgs.callPackage ./nix/tests/home-manager-module.nix {
+            module = self.homeManagerModules.default;
+            package = pkgs.callPackage ./nix/package.nix { };
+          };
         }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
           package = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
