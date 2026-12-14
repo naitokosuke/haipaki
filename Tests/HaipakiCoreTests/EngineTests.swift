@@ -36,31 +36,45 @@ import Testing
         #expect(s.posted.isEmpty)
     }
 
-    @Test func controlDoubleTapPostsTrigger() {
+    @Test func modifierPressSpoilsTheTap() {
         let s = Simulator()
-        s.modDown(.control); s.modUp(.control); s.modDown(.control); s.modUp(.control)
-        #expect(s.posted == [.trigger])
+        s.capsDown(); s.modDown(.shift); s.modUp(.shift); s.capsUp()
+        #expect(s.posted.isEmpty)
+        #expect(s.violations.isEmpty)
+    }
+}
+
+/// Events that another process posts, such as the ⌘V of Dupin's paste
+/// (spec: Inject, SyntheticUntouched).
+@Suite struct PostedEvents {
+    @Test func pasteWhileCapsHeldGetsNoHyper() {
+        let s = Simulator()
+        s.capsDown(); s.keyDown(1); s.inject(countsAsInput: false); s.keyUp(1); s.capsUp()
+        #expect(s.violations.isEmpty)
+        #expect(s.engine.isIdle)
+    }
+
+    @Test func postedEventDoesNotEndAPendingTapByItself() {
+        // The app does not count it as a key; only the HID system state may.
+        let s = Simulator()
+        s.capsDown(); s.inject(countsAsInput: false); s.capsUp()
+        #expect(s.posted == [.escape])
         #expect(s.violations.isEmpty)
     }
 
-    @Test func slowControlDoubleTapPostsNothing() {
+    @Test func postedEventCountedByTheHIDStateDropsEscape() {
+        // The safe side: the app cannot tell it from a missed key.
         let s = Simulator()
-        s.modDown(.control); s.modUp(.control); s.wait(0.5)
-        s.modDown(.control); s.modUp(.control)
+        s.capsDown(); s.inject(countsAsInput: true); s.capsUp()
         #expect(s.posted.isEmpty)
+        #expect(s.violations.isEmpty)
     }
 
-    @Test func controlWithOtherModifierIsNotADoubleTap() {
+    @Test func postedEventWithoutCapsPassesUnchanged() {
         let s = Simulator()
-        s.modDown(.control); s.modUp(.control)
-        s.modDown(.shift); s.modDown(.control); s.modUp(.control); s.modUp(.shift)
-        #expect(s.posted.isEmpty)
-    }
-
-    @Test func doubleTapIsOffByDefault() {
-        let s = Simulator(EngineSettings())
-        s.modDown(.control); s.modUp(.control); s.modDown(.control); s.modUp(.control)
-        #expect(s.posted.isEmpty)
+        s.inject(countsAsInput: true)
+        #expect(s.violations.isEmpty)
+        #expect(s.engine.isIdle)
     }
 }
 
@@ -92,15 +106,6 @@ import Testing
         #expect(s.violations.isEmpty)
     }
 
-    @Test func controlDoubleTapWhileCapsHeldIsNotATrigger() {
-        // TriggerOnlyOnDoubleTap.
-        let s = Simulator()
-        s.capsDown(); s.tapTimeout(); s.tapReenable()
-        s.modDown(.control); s.modUp(.control); s.modDown(.control); s.modUp(.control)
-        #expect(s.posted.isEmpty)
-        #expect(s.violations.isEmpty)
-    }
-
     @Test func tapReenableMidPressKeepsTheEscape() {
         // EscapeOnObservedCleanTap.
         let s = Simulator()
@@ -109,23 +114,10 @@ import Testing
         #expect(s.violations.isEmpty)
     }
 
-    @Test func missedKeyBetweenControlTapsSuppressesTrigger() {
-        // TriggerOnlyOnDoubleTap, through ctrlDirty (key-down time).
+    @Test func pasteWhileCapsHeldIsNotAHyperChord() {
+        // SyntheticUntouched.
         let s = Simulator()
-        s.modDown(.control); s.modUp(.control)
-        s.secureOn(); s.keyDown(1); s.keyUp(1); s.secureOff()
-        s.modDown(.control); s.modUp(.control)
-        #expect(s.posted.isEmpty)
-        #expect(s.violations.isEmpty)
-    }
-
-    @Test func missedModifierBetweenControlTapsSuppressesTrigger() {
-        // TriggerOnlyOnDoubleTap, through ctrlDirty (flagsChanged counter).
-        let s = Simulator()
-        s.modDown(.control); s.modUp(.control)
-        s.tapTimeout(); s.modDown(.shift); s.modUp(.shift); s.tapReenable()
-        s.modDown(.control); s.modUp(.control)
-        #expect(s.posted.isEmpty)
+        s.capsDown(); s.inject(countsAsInput: true)
         #expect(s.violations.isEmpty)
     }
 
@@ -155,7 +147,7 @@ import Testing
     }
 
     static func step(_ s: Simulator, _ rng: inout SplitMix) {
-        switch Int.random(in: 0..<20, using: &rng) {
+        switch Int.random(in: 0..<21, using: &rng) {
         case 0, 1: s.caps ? s.capsUp() : s.capsDown()
         case 2: if s.caps { s.capsRepeat() }
         case 3, 4, 5:
@@ -174,6 +166,7 @@ import Testing
         case 16: s.secure ? s.secureOff() : s.secureOn()
         case 17: s.crash()
         case 18: s.restart()
+        case 19: s.inject(countsAsInput: Bool.random(using: &rng))
         default: s.tapOn ? s.tapTimeout() : s.tapReenable()
         }
     }
@@ -196,7 +189,7 @@ import Testing
         s.restart()
         s.wait(1)
         s.timer()
-        #expect(s.engine.isIdle, "seed \(seed): \(s.engine.hyper) \(s.engine.control)")
+        #expect(s.engine.isIdle, "seed \(seed): \(s.engine.hyper)")
         #expect(s.violations.isEmpty, "seed \(seed): \(s.violations)")
     }
 }

@@ -18,7 +18,6 @@ final class Simulator: HardwareProbe {
     var mods: Set<Mod> = []
     var lastKeyDown = 0.0
     var lastFlags = 0.0
-    var flagsCount: UInt32 = 0
 
     // Environment.
     var running = true
@@ -26,17 +25,16 @@ final class Simulator: HardwareProbe {
     var secure = false
     var observing: Bool { running && tapOn && !secure }
 
-    // Ghosts (gCapsClean, gCtrlTaps, gCapsSeen).
+    // Ghosts (gCapsClean, gCapsSeen, gInjected).
     var capsDownAt = 0.0
     var capsCleanFlag = false
     var capsSeen = false
-    /// Times of the clean Control presses since the last other input.
-    var ctrlPresses: [Double] = []
+    var injected = false
 
     var posted: [Synthetic] = []
     var violations: [String] = []
 
-    init(_ settings: EngineSettings = EngineSettings(doubleTapControl: true)) {
+    init(_ settings: EngineSettings = EngineSettings()) {
         self.settings = settings
         self.engine = Engine(settings: settings)
     }
@@ -45,10 +43,8 @@ final class Simulator: HardwareProbe {
 
     func now() -> Double { t }
     func isF18Down() -> Bool { caps }
-    func isOtherKeyDown() -> Bool { !keys.isEmpty }
     func lastKeyDownTime() -> Double { lastKeyDown }
     func lastFlagsChangedTime() -> Double { lastFlags }
-    func flagsChangedCount() -> UInt32 { flagsCount }
 
     // MARK: Time
 
@@ -70,7 +66,7 @@ final class Simulator: HardwareProbe {
         capsDownAt = t
         capsCleanFlag = true
         capsSeen = observing
-        resetCtrlTaps()
+        injected = false
         deliver(.capsDown, isCaps: true)
     }
 
@@ -90,12 +86,11 @@ final class Simulator: HardwareProbe {
         let clean = capsClean
         let seen = capsSeen
         caps = false
-        resetCtrlTaps()
         let d = deliver(.capsUp, isCaps: true)
         if d?.post == .escape && !clean {
             violations.append("EscapeOnlyOnCleanTap")
         }
-        if observing && seen && clean && settings.tapEscape && d?.post != .escape {
+        if observing && seen && clean && !injected && settings.tapEscape && d?.post != .escape {
             violations.append("EscapeOnObservedCleanTap")
         }
     }
@@ -107,7 +102,7 @@ final class Simulator: HardwareProbe {
         wait(0.01)
         keys.insert(k)
         lastKeyDown = t
-        otherInput()
+        capsCleanFlag = false
         deliver(.keyDown)
     }
 
@@ -115,7 +110,7 @@ final class Simulator: HardwareProbe {
         precondition(keys.contains(k))
         wait(0.01)
         lastKeyDown = t
-        otherInput()
+        capsCleanFlag = false
         deliver(.keyRepeat)
     }
 
@@ -131,39 +126,34 @@ final class Simulator: HardwareProbe {
     func modDown(_ m: Mod) {
         precondition(!mods.contains(m))
         wait(0.01)
-        let others = !mods.isEmpty
-        if m == .control {
-            let clean = mods.isEmpty && keys.isEmpty && !caps
-            capsCleanFlag = false
-            if clean {
-                ctrlPresses.append(t)
-            } else {
-                ctrlPresses = []
-            }
-        } else {
-            otherInput()
-        }
         mods.insert(m)
-        flagsChanged()
-        deliver(.modifier(Modifier(isControl: m == .control, isDown: true, othersDown: others)))
+        capsCleanFlag = false
+        lastFlags = t
+        deliver(.modifier)
     }
 
     func modUp(_ m: Mod) {
         precondition(mods.contains(m))
         wait(0.01)
         mods.remove(m)
-        if m == .control {
-            capsCleanFlag = false
-        } else {
-            otherInput()
-        }
-        flagsChanged()
-        // gCtrlTaps: clean presses within the window that ends now.
-        let taps = ctrlPresses.filter { t - $0 <= settings.doubleTapWindow }.count
-        let d = deliver(.modifier(Modifier(isControl: m == .control, isDown: false,
-                                           othersDown: !mods.isEmpty)))
-        if d?.post == .trigger && !(taps >= 2 && !mods.contains(.control)) {
-            violations.append("TriggerOnlyOnDoubleTap")
+        capsCleanFlag = false
+        lastFlags = t
+        deliver(.modifier)
+    }
+
+    // MARK: Events posted by other processes
+
+    /// Another process posts a key-down and key-up pair (Inject). Whether
+    /// macOS counts it in the HID system state is not known, so the caller
+    /// picks.
+    func inject(countsAsInput: Bool) {
+        wait(0.01)
+        injected = true
+        if countsAsInput { lastKeyDown = t }
+        guard observing else { return }
+        for _ in 0..<2 {
+            let d = engine.handle(.synthetic, self)
+            if d != .deliver(hyper: false) { violations.append("SyntheticUntouched") }
         }
     }
 
@@ -185,18 +175,6 @@ final class Simulator: HardwareProbe {
     }
 
     // MARK: Internals
-
-    private func otherInput() {
-        capsCleanFlag = false
-        ctrlPresses = []
-    }
-
-    private func resetCtrlTaps() { ctrlPresses = [] }
-
-    private func flagsChanged() {
-        lastFlags = t
-        flagsCount &+= 1
-    }
 
     @discardableResult
     private func deliver(_ input: Input, isCaps: Bool = false) -> Decision? {
