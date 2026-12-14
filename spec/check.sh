@@ -52,22 +52,23 @@ run() {
 }
 
 header() {
-  printf 'CONSTANTS\n    Keys <- MCKeys\n    Ctrl <- MCCtrl\n    OtherMods <- MCOtherMods\n    HyperFlags <- MCHyperFlags\n    Hardened = %s\nSPECIFICATION Spec\n' "$1"
+  printf 'CONSTANTS\n    Keys <- MCKeys\n    Mods <- MCMods\n    HyperFlags <- MCHyperFlags\n    InjFlags <- MCInjFlags\n    Hardened = %s\nSPECIFICATION Spec\n' "$1"
 }
 
 # 1. The hardened design satisfies every property.
 run hardened MC_Hardened.cfg pass
 run hardened-large MC_HardenedLarge.cfg pass
 
-# 2. Non-vacuity: Escape, the shortcut and Hyper flags all happen.
-for inv in NeverEscape NeverTrigger NeverHyper; do
+# 2. Non-vacuity: Escape, Hyper flags and a posted event while Caps Lock is
+#    held all happen.
+for inv in NeverEscape NeverHyper NeverSyntheticWhileHeld; do
   { header TRUE; echo "INVARIANT $inv"; } > "$work/s.cfg"
   run "sanity-$inv" "$work/s.cfg" fail
 done
 
 # 3. The naive design breaks these properties (see spec/README.md).
 for p in HyperOnlyWhileCapsHeld HyperWheneverCapsHeld EscapeOnlyOnCleanTap \
-         TriggerOnlyOnDoubleTap EscapeOnObservedCleanTap ReturnsToIdle; do
+         SyntheticUntouched EscapeOnObservedCleanTap ReturnsToIdle; do
   case $p in
     EscapeOnObservedCleanTap|ReturnsToIdle) kind=PROPERTY ;;
     *) kind=INVARIANT ;;
