@@ -8,6 +8,8 @@ import IOKit
 /// kVK_F18. hidutil maps Caps Lock to this key.
 let f18KeyCode: Int64 = 79
 let escapeKeyCode: CGKeyCode = 53
+/// kVK_ANSI_V, named in diagnostics because launchers paste with ⌘V.
+let vKeyCode: Int64 = 9
 
 /// Marks the events that haipaki posts, so that it never handles its own.
 let syntheticMarker: Int64 = 0x6861_6970 // "haip"
@@ -24,7 +26,6 @@ let modifierBits: [Int64: UInt64] = [
     58: 0x0000_0020, // left option
     61: 0x0000_0040, // right option
 ]
-let controlKeyCodes: Set<Int64> = [59, 62]
 /// Fn and Caps Lock change device-independent flags only.
 let otherModifierFlags: [Int64: CGEventFlags] = [
     63: .maskSecondaryFn,
@@ -48,20 +49,10 @@ func cgFlags(_ names: [Config.ModifierName]) -> CGEventFlags {
 /// "seconds since" value, so a computed event time is never later than the
 /// real one.
 struct HIDProbe: HardwareProbe {
-    static let ignoredForOtherKeys: Set<Int64> =
-        Set(modifierBits.keys).union(otherModifierFlags.keys).union([f18KeyCode])
-
     func now() -> Double { ProcessInfo.processInfo.systemUptime }
 
     func isF18Down() -> Bool {
         CGEventSource.keyState(.hidSystemState, key: CGKeyCode(f18KeyCode))
-    }
-
-    func isOtherKeyDown() -> Bool {
-        (0..<128).contains { code in
-            !Self.ignoredForOtherKeys.contains(Int64(code))
-                && CGEventSource.keyState(.hidSystemState, key: CGKeyCode(code))
-        }
     }
 
     func lastKeyDownTime() -> Double {
@@ -72,10 +63,6 @@ struct HIDProbe: HardwareProbe {
     func lastFlagsChangedTime() -> Double {
         let t = now()
         return t - CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .flagsChanged)
-    }
-
-    func flagsChangedCount() -> UInt32 {
-        CGEventSource.counterForEventType(.hidSystemState, eventType: .flagsChanged)
     }
 }
 
@@ -105,7 +92,6 @@ enum HIDUtil {
 final class HaipakiApp {
     let config: Config
     let hyperFlags: CGEventFlags
-    let triggerFlags: CGEventFlags
     var engine: Engine
     let probe = HIDProbe()
 
@@ -119,7 +105,6 @@ final class HaipakiApp {
     init(config: Config) {
         self.config = config
         self.hyperFlags = cgFlags(config.hyperModifiers)
-        self.triggerFlags = cgFlags(config.doubleTapControl.modifiers)
         self.engine = Engine(settings: config.engineSettings)
     }
 
@@ -135,7 +120,7 @@ final class HaipakiApp {
         updateTap()
 
         // Every second: follow the Accessibility permission, and run the
-        // engine's timer (Resync and the double-tap window).
+        // engine's timer (Resync).
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.updateTap()
@@ -213,7 +198,8 @@ final class HaipakiApp {
         }
 
         let decision = engine.handle(input, probe)
-        if let post = decision.post { postPair(post) }
+        if config.diagnostics { logEvent(type: type, event: event, input: input, decision: decision) }
+        if decision.post == .escape { postEscape() }
         guard decision.pass else { return nil }
         if decision.addHyper {
             event.flags = event.flags.union(hyperFlags)
@@ -221,7 +207,16 @@ final class HaipakiApp {
         return Unmanaged.passUnretained(event)
     }
 
+    /// Events from the keyboard come from the HID system, whose source
+    /// process ID is 0. Anything else was posted by a process, for example
+    /// the ⌘V of Dupin's paste (CGEventPost at kCGHIDEventTap), and is
+    /// passed on exactly as posted (`Inject` in the spec).
+    static func isPosted(_ event: CGEvent) -> Bool {
+        event.getIntegerValueField(.eventSourceUnixProcessID) != 0
+    }
+
     func classify(type: CGEventType, event: CGEvent) -> Input? {
+        if Self.isPosted(event) { return .synthetic }
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         switch type {
@@ -229,43 +224,55 @@ final class HaipakiApp {
         case .keyUp where code == f18KeyCode: return .capsUp
         case .keyDown: return isRepeat ? .keyRepeat : .keyDown
         case .keyUp: return .keyUp
-        case .flagsChanged: return modifier(code: code, flags: event.flags)
+        case .flagsChanged:
+            let isModifier = modifierBits[code] != nil || otherModifierFlags[code] != nil
+            return isModifier ? .modifier : nil
         default: return nil
         }
     }
 
-    func modifier(code: Int64, flags: CGEventFlags) -> Input? {
-        let raw = flags.rawValue
-        var down: [Int64: Bool] = [:]
-        for (key, bit) in modifierBits { down[key] = raw & bit != 0 }
-        for (key, flag) in otherModifierFlags { down[key] = flags.contains(flag) }
-        guard let isDown = down[code] else { return nil }
-        let othersDown = down.contains { key, value in key != code && value }
-        return .modifier(Modifier(isControl: controlKeyCodes.contains(code),
-                                  isDown: isDown, othersDown: othersDown))
+    /// One line per event for checking haipaki on a real Mac. It never
+    /// names the key, only whether it is F18, Escape, V or a modifier, so
+    /// the log holds nothing that was typed.
+    func logEvent(type: CGEventType, event: CGEvent, input: Input, decision: Decision) {
+        let code = event.getIntegerValueField(.keyboardEventKeycode)
+        let key: String
+        switch code {
+        case f18KeyCode: key = "f18"
+        case Int64(escapeKeyCode): key = "escape"
+        case vKeyCode: key = "v"
+        case _ where modifierBits[code] != nil || otherModifierFlags[code] != nil: key = "modifier"
+        default: key = "other"
+        }
+        let kind: String
+        switch type {
+        case .keyDown: kind = "keyDown"
+        case .keyUp: kind = "keyUp"
+        default: kind = "flagsChanged"
+        }
+        let pid = event.getIntegerValueField(.eventSourceUnixProcessID)
+        let state = event.getIntegerValueField(.eventSourceStateID)
+        let flags = String(event.flags.rawValue, radix: 16)
+        let action = decision.pass ? (decision.addHyper ? "hyper" : "pass") : "swallow"
+        let post = decision.post == .escape ? " post=escape" : ""
+        logMessage("event \(kind) key=\(key) input=\(input) pid=\(pid) state=\(state) "
+            + "flags=0x\(flags) f18Down=\(probe.isF18Down()) -> \(action)\(post)")
     }
 
-    /// Posts a key-down and key-up pair after the current callback returns,
-    /// so it reaches apps after the event being handled. The pair is posted
-    /// together, so nothing synthesized can stay down.
-    func postPair(_ synthetic: Synthetic) {
-        let key: CGKeyCode
-        let flags: CGEventFlags
-        switch synthetic {
-        case .escape:
-            key = escapeKeyCode
-            flags = []
-        case .trigger:
-            key = CGKeyCode(config.doubleTapControl.keyCode)
-            flags = triggerFlags
-        }
+    /// Posts an Escape key-down and key-up pair after the current callback
+    /// returns, so it reaches apps after the event being handled. The pair
+    /// is posted together, so nothing synthesized can stay down, and it
+    /// carries no modifier flags, so Dupin and other apps read it as a plain
+    /// Escape.
+    func postEscape() {
         DispatchQueue.main.async {
             let source = CGEventSource(stateID: .privateState)
             for isDown in [true, false] {
-                guard let e = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: isDown) else {
+                guard let e = CGEvent(keyboardEventSource: source, virtualKey: escapeKeyCode,
+                                      keyDown: isDown) else {
                     continue
                 }
-                e.flags = flags
+                e.flags = []
                 e.setIntegerValueField(.eventSourceUserData, value: syntheticMarker)
                 e.post(tap: .cgSessionEventTap)
             }
