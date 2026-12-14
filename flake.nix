@@ -28,9 +28,6 @@
         {
           spec = pkgs.callPackage ./nix/spec-check.nix { };
           core-tests = pkgs.callPackage ./nix/core-tests.nix { };
-          installer = pkgs.callPackage ./nix/tests/installer.nix {
-            installer = pkgs.callPackage ./nix/installer.nix { };
-          };
           # On Linux the package is the command line alone, enough to check
           # the config the module writes.
           home-manager-module = pkgs.callPackage ./nix/tests/home-manager-module.nix {

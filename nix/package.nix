@@ -5,10 +5,10 @@
   swiftpm,
 }:
 
-# Builds haipaki.app. The binary is ad-hoc signed by the linker; the
-# home-manager module copies the app out of the store and signs it there (see
-# installer.sh). On Linux it builds only the command line, which can check a
-# config but not run the event tap; the flake's checks use it for that.
+# Builds haipaki.app. The binary is signed ad hoc by the linker, so macOS asks
+# for Accessibility again after each new build. On Linux it builds only the
+# command line, which can check a config but not run the event tap; the
+# flake's checks use it for that.
 stdenv.mkDerivation {
   pname = "haipaki";
   version = "0.1.0";
