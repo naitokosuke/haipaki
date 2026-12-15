@@ -1,14 +1,14 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 45 and seed -4100019316121391895 with 4 workers on 4 cores with 3040MB heap and 64MB offheap memory [pid: 4202] (Linux 6.18.44-fc-v1607 amd64, N/A 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
-Parsing file /tmp/tmp.K3VaulpY5L/MC.tla
-Parsing file /tmp/tmp.K3VaulpY5L/Haipaki.tla
-Parsing file /tmp/Naturals.tla
+Running breadth-first search Model-Checking with fp 27 and seed 800570929249452131 with 8 workers on 8 cores with 3641MB heap and 64MB offheap memory [pid: 59621] (Mac OS X 27.2.1 aarch64, Azul Systems, Inc. 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /private/var/folders/vx/p973nz1s2ng9xxp9xbvl1whh0000gn/T/tmp.DZ7YUrkgyS/MC.tla
+Parsing file /private/var/folders/vx/p973nz1s2ng9xxp9xbvl1whh0000gn/T/tmp.DZ7YUrkgyS/Haipaki.tla
+Parsing file /private/var/folders/vx/p973nz1s2ng9xxp9xbvl1whh0000gn/T/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module Haipaki
 Semantic processing of module MC
-Starting... (2026-12-14 06:53:15)
+Starting... (2026-12-15 11:19:42)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-14 06:53:15.
+Finished computing initial states: 1 distinct state generated at 2026-12-15 11:19:42.
 Error: Invariant HyperOnlyWhileCapsHeld is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -27,7 +27,7 @@ State 1: <Initial predicate>
 /\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
 /\ gCapsSeen = FALSE
 
-State 2: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+State 2: <Next line 314, col 9 to line 314, col 26 of module Haipaki>
 /\ osKeys = {}
 /\ gInjected = FALSE
 /\ out = [ post |-> "none",
@@ -43,7 +43,7 @@ State 2: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
 /\ phys = [caps |-> TRUE, keys |-> {}, mods |-> {}]
 /\ gCapsSeen = TRUE
 
-State 3: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+State 3: <Next line 314, col 9 to line 314, col 26 of module Haipaki>
 /\ osKeys = {}
 /\ gInjected = FALSE
 /\ out = [ post |-> "none",
@@ -57,9 +57,9 @@ State 3: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
 /\ capsDirty = FALSE
 /\ gCapsClean = TRUE
 /\ phys = [caps |-> TRUE, keys |-> {}, mods |-> {}]
-/\ gCapsSeen = TRUE
+/\ gCapsSeen = FALSE
 
-State 4: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+State 4: <Next line 314, col 9 to line 314, col 26 of module Haipaki>
 /\ osKeys = {}
 /\ gInjected = FALSE
 /\ out = [ post |-> "none",
@@ -73,9 +73,9 @@ State 4: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
 /\ capsDirty = FALSE
 /\ gCapsClean = TRUE
 /\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
-/\ gCapsSeen = TRUE
+/\ gCapsSeen = FALSE
 
-State 5: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+State 5: <Next line 314, col 9 to line 314, col 26 of module Haipaki>
 /\ osKeys = {}
 /\ gInjected = FALSE
 /\ out = [ post |-> "none",
@@ -89,9 +89,9 @@ State 5: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
 /\ capsDirty = FALSE
 /\ gCapsClean = TRUE
 /\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
-/\ gCapsSeen = TRUE
+/\ gCapsSeen = FALSE
 
-State 6: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+State 6: <Next line 314, col 9 to line 314, col 26 of module Haipaki>
 /\ osKeys = {"k"}
 /\ gInjected = FALSE
 /\ out = [ post |-> "none",
@@ -105,9 +105,9 @@ State 6: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
 /\ capsDirty = TRUE
 /\ gCapsClean = FALSE
 /\ phys = [caps |-> FALSE, keys |-> {"k"}, mods |-> {}]
-/\ gCapsSeen = TRUE
+/\ gCapsSeen = FALSE
 
-13311 states generated, 4221 distinct states found, 2941 states left on queue.
+11518 states generated, 3706 distinct states found, 2602 states left on queue.
 The depth of the complete state graph search is 7.
 The average outdegree of the complete state graph is 3 (minimum is 0, the maximum 11 and the 95th percentile is 9).
-Finished in 00s at (2026-12-14 06:53:15)
+Finished in 00s at (2026-12-15 11:19:42)
