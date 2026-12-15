@@ -1,14 +1,14 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
-Running breadth-first search Model-Checking with fp 99 and seed -2881988652010614066 with 4 workers on 4 cores with 3040MB heap and 64MB offheap memory [pid: 4277] (Linux 6.18.44-fc-v1607 amd64, N/A 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
-Parsing file /tmp/tmp.K3VaulpY5L/MC.tla
-Parsing file /tmp/tmp.K3VaulpY5L/Haipaki.tla
-Parsing file /tmp/Naturals.tla
+Running breadth-first search Model-Checking with fp 89 and seed -7374654509883787957 with 8 workers on 8 cores with 3641MB heap and 64MB offheap memory [pid: 59629] (Mac OS X 27.2.1 aarch64, Azul Systems, Inc. 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /private/var/folders/vx/p973nz1s2ng9xxp9xbvl1whh0000gn/T/tmp.DZ7YUrkgyS/MC.tla
+Parsing file /private/var/folders/vx/p973nz1s2ng9xxp9xbvl1whh0000gn/T/tmp.DZ7YUrkgyS/Haipaki.tla
+Parsing file /private/var/folders/vx/p973nz1s2ng9xxp9xbvl1whh0000gn/T/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module Haipaki
 Semantic processing of module MC
-Starting... (2026-12-14 06:53:17)
+Starting... (2026-12-15 11:19:43)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-14 06:53:17.
+Finished computing initial states: 1 distinct state generated at 2026-12-15 11:19:43.
 Error: Invariant EscapeOnlyOnCleanTap is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -27,7 +27,7 @@ State 1: <Initial predicate>
 /\ phys = [caps |-> FALSE, keys |-> {}, mods |-> {}]
 /\ gCapsSeen = FALSE
 
-State 2: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+State 2: <Next line 314, col 9 to line 314, col 26 of module Haipaki>
 /\ osKeys = {}
 /\ gInjected = FALSE
 /\ out = [ post |-> "none",
@@ -43,7 +43,7 @@ State 2: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
 /\ phys = [caps |-> TRUE, keys |-> {}, mods |-> {}]
 /\ gCapsSeen = TRUE
 
-State 3: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
+State 3: <Next line 314, col 9 to line 314, col 26 of module Haipaki>
 /\ osKeys = {}
 /\ gInjected = FALSE
 /\ out = [ post |-> "none",
@@ -57,10 +57,10 @@ State 3: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
 /\ capsDirty = FALSE
 /\ gCapsClean = TRUE
 /\ phys = [caps |-> TRUE, keys |-> {}, mods |-> {}]
-/\ gCapsSeen = TRUE
+/\ gCapsSeen = FALSE
 
-State 4: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
-/\ osKeys = {"k"}
+State 4: <Next line 314, col 9 to line 314, col 26 of module Haipaki>
+/\ osKeys = {"j"}
 /\ gInjected = FALSE
 /\ out = [ post |-> "none",
   hyper |-> FALSE,
@@ -72,11 +72,11 @@ State 4: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
 /\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> TRUE]
 /\ capsDirty = TRUE
 /\ gCapsClean = FALSE
-/\ phys = [caps |-> TRUE, keys |-> {"k"}, mods |-> {}]
-/\ gCapsSeen = TRUE
+/\ phys = [caps |-> TRUE, keys |-> {"j"}, mods |-> {}]
+/\ gCapsSeen = FALSE
 
-State 5: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
-/\ osKeys = {"k"}
+State 5: <Next line 314, col 9 to line 314, col 26 of module Haipaki>
+/\ osKeys = {"j"}
 /\ gInjected = FALSE
 /\ out = [ post |-> "none",
   hyper |-> FALSE,
@@ -88,11 +88,11 @@ State 5: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
 /\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> FALSE]
 /\ capsDirty = TRUE
 /\ gCapsClean = FALSE
-/\ phys = [caps |-> TRUE, keys |-> {"k"}, mods |-> {}]
-/\ gCapsSeen = TRUE
+/\ phys = [caps |-> TRUE, keys |-> {"j"}, mods |-> {}]
+/\ gCapsSeen = FALSE
 
-State 6: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
-/\ osKeys = {"k"}
+State 6: <Next line 314, col 9 to line 314, col 26 of module Haipaki>
+/\ osKeys = {"j"}
 /\ gInjected = FALSE
 /\ out = [ post |-> "esc",
   hyper |-> FALSE,
@@ -104,10 +104,10 @@ State 6: <Next line 306, col 9 to line 306, col 26 of module Haipaki>
 /\ env = [running |-> TRUE, tapOn |-> TRUE, secure |-> FALSE]
 /\ capsDirty = TRUE
 /\ gCapsClean = FALSE
-/\ phys = [caps |-> FALSE, keys |-> {"k"}, mods |-> {}]
-/\ gCapsSeen = TRUE
+/\ phys = [caps |-> FALSE, keys |-> {"j"}, mods |-> {}]
+/\ gCapsSeen = FALSE
 
-12120 states generated, 4045 distinct states found, 2896 states left on queue.
+9629 states generated, 3440 distinct states found, 2516 states left on queue.
 The depth of the complete state graph search is 7.
-The average outdegree of the complete state graph is 4 (minimum is 0, the maximum 11 and the 95th percentile is 9).
-Finished in 00s at (2026-12-14 06:53:17)
+The average outdegree of the complete state graph is 4 (minimum is 0, the maximum 11 and the 95th percentile is 10).
+Finished in 00s at (2026-12-15 11:19:43)

@@ -59,21 +59,25 @@ check and compares it with the expected result. Outputs are in `results/`.
 
 | Check | Expected | Result |
 | --- | --- | --- |
-| `hardened` (2 keys, Control + Shift) | pass | no error, 339,973 states (31,656 distinct), depth 15 |
-| `hardened-large` (3 keys, Control + Shift + Command) | pass | no error, 1,705,749 states (128,696 distinct), depth 16 |
+| `hardened` (2 keys, Control + Shift) | pass | no error, 209,909 states (20,156 distinct), depth 14 |
+| `hardened-large` (3 keys, Control + Shift + Command) | pass | no error, 1,061,037 states (82,048 distinct), depth 16 |
 | `sanity-Never{Escape,Hyper,SyntheticWhileHeld}` | violated | all three are reachable, so the properties are not vacuous |
-| `naive-*` (6 properties) | violated | see below |
+| `naive-*` (4 properties) | violated | see below |
 
 ### What TLC found in the naive design
 
 | Property | Counterexample (shortest) |
 | --- | --- |
 | `HyperOnlyWhileCapsHeld` | Caps down, Secure Input on, Caps up is missed, Secure Input off: the next key gets ⌃⌥⌘ with Caps Lock up. |
-| `HyperWheneverCapsHeld` | The tap is disabled and re-enabled while Caps Lock is held; the reset state gives the next key no Hyper. |
 | `EscapeOnlyOnCleanTap` | A key pressed during Secure Input is missed, so releasing Caps Lock sends Escape. |
 | `SyntheticUntouched` | Caps down, then another process posts ⌘V: it reaches the OS as ⌃⌥⌘V. |
-| `EscapeOnObservedCleanTap` | A tap re-enable in the middle of a press drops the Escape. |
 | `ReturnsToIdle` | Caps up is missed during Secure Input; the app stays "pending" forever. |
+
+The naive design also used to break `HyperWheneverCapsHeld` and
+`EscapeOnObservedCleanTap`, both with a tap re-enable in the middle of a
+press. Both properties now cover only a press that the tap saw from start to
+end (`gCapsSeen`), and resetting there is what the hardened design does too
+(see below), so these two are no longer checked against the naive design.
 
 ### What TLC found while hardening
 
@@ -82,8 +86,13 @@ check and compares it with the expected result. Outputs are in `results/`.
    press. Not sending Escape there is right, so the property now requires the
    tap to have seen the press go down (`gCapsSeen`).
 2. Resetting on tap re-enable dropped the Escape of a clean tap in progress.
-   The hardened design keeps its state on re-enable and relies on the
-   hardware state instead; a missed F18 down marks the snapshot dirty.
+   The first hardened design kept its state on re-enable and read whether
+   F18 was held from the HID system (`CGEventSourceKeyState`). On a real Mac
+   that state never reports the swallowed F18 as down, so Hyper was never
+   added (issue #4). The design now tracks the press from the F18 events it
+   sees, goes back to idle on re-enable and when Secure Input starts, and
+   `gCapsSeen` ends when the tap stops seeing events: a press interrupted
+   that way gets neither Hyper nor Escape until Caps Lock is pressed again.
 3. A crash and restart in the middle of a press loses that press's Escape.
    That is unavoidable, so `gCapsSeen` is reset when the process dies.
 4. Key-ups cannot be detected as missed input (the F18 key-up being handled
@@ -109,7 +118,7 @@ a Control double press there.
 
 | Spec | Swift (`Sources/HaipakiCore/Engine.swift` unless noted) |
 | --- | --- |
-| `HeldNow` (hardened) | `probe.isF18Down()` = `CGEventSourceKeyState(.hidSystemState, kVK_F18)` (`HIDProbe`) |
+| `HeldNow` | `Engine.held`: the state is not idle, from the F18 events the tap saw |
 | `capsDirty` | `Engine.missedInput(since:)`: last key-down or flagsChanged time is after the snapshot |
 | `CapsDown` | `handle(.capsDown)` |
 | `CapsRepeat` | `handle(.capsRepeat)` (see deviations) |
@@ -120,9 +129,10 @@ a Control double press there.
 | `ModDown(m)`, `ModUp(m)` | `handle(.modifier)` |
 | `Inject` | `handle(.synthetic)`; `HaipakiApp.classify` returns `.synthetic` when `kCGEventSourceUnixProcessID` is not 0 |
 | `PassS` / `Pass` | `Decision.deliver(hyper:)` plus `spoilTap()` |
-| `Resync` | `timerFired` (every second) |
-| `TapTimeout`, `TapReenable` | `HaipakiApp.handle` on `.tapDisabledByTimeout` / `.tapDisabledByUserInput`, then `Engine.tapReenabled()` (keeps state) |
-| `SecureOn`, `SecureOff` | nothing: the tap simply sees no events |
+| `Resync` | `timerFired(secureInput: IsSecureEventInputEnabled())` (every second) |
+| `TapTimeout`, `TapReenable` | `HaipakiApp.handle` on `.tapDisabledByTimeout`, then `Engine.tapReenabled()` (back to idle) |
+| `SecureOn` | `HaipakiApp.handle` on `.tapDisabledByUserInput`, then `Engine.tapReenabled()` (back to idle) |
+| `SecureOff` | nothing: the tap sees events again |
 | `Crash`, `Restart` | launchd `KeepAlive` starts a new process with a fresh `Engine` |
 | `out.post` | `Decision.post`, posted as one down/up pair by `HaipakiApp.postEscape` |
 
@@ -130,8 +140,8 @@ a Control double press there.
 the real `Engine`, keeps the same ghost variables and checks the same
 properties. The tests cover every naive counterexample above and 2,000 random
 traces that end with `ReturnsToIdle`. Removing any one of the hardening
-measures (the missed-input check, Resync, keeping state on re-enable,
-passing posted events unchanged) makes the tests fail.
+measures (the missed-input check, going back to idle on re-enable and when
+Secure Input starts, passing posted events unchanged) makes the tests fail.
 
 ## Deviations and assumptions
 
@@ -144,7 +154,9 @@ passing posted events unchanged) makes the tests fail.
   `Engine.clockSlack` (2 ms) absorbs it.
 - To check on a real Mac (`"diagnostics": true` in the config logs what is
   needed, see the top-level README):
-  - that `CGEventSourceKeyState` sees the remapped F18;
+  - that Secure Event Input disables the tap with
+    `kCGEventTapDisabledByUserInput` (diagnostics log it; the 1 s timer
+    covers the case where it does not);
   - that events from the keyboard carry source process 0, and Dupin's
     pasted ⌘V does not;
   - that the HID-level last-event times and counters behave as assumed

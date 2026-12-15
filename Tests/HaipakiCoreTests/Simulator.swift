@@ -42,7 +42,6 @@ final class Simulator: HardwareProbe {
     // MARK: HardwareProbe
 
     func now() -> Double { t }
-    func isF18Down() -> Bool { caps }
     func lastKeyDownTime() -> Double { lastKeyDown }
     func lastFlagsChangedTime() -> Double { lastFlags }
 
@@ -53,7 +52,7 @@ final class Simulator: HardwareProbe {
     var capsClean: Bool { capsCleanFlag && t - capsDownAt <= settings.tapWindow }
 
     func timer() {
-        if running { engine.timerFired(self) }
+        if running { engine.timerFired(secureInput: secure) }
     }
 
     // MARK: Caps Lock (F18)
@@ -159,11 +158,18 @@ final class Simulator: HardwareProbe {
 
     // MARK: Environment
 
-    func tapTimeout() { if running { tapOn = false } }
+    func tapTimeout() { if running { tapOn = false; capsSeen = false } }
     func tapReenable() {
         if running && !tapOn { tapOn = true; engine.tapReenabled() }
     }
-    func secureOn() { secure = true }
+    /// Secure Event Input disables the tap by user input; the app enables it
+    /// again at once, but sees nothing until Secure Event Input ends.
+    func secureOn() {
+        guard !secure else { return }
+        secure = true
+        capsSeen = false
+        if running { engine.tapReenabled() }
+    }
     func secureOff() { secure = false }
     func crash() { running = false; capsSeen = false }
     func restart() {
@@ -186,10 +192,8 @@ final class Simulator: HardwareProbe {
         } else {
             // FlagsExact: real keys and modifiers are never dropped.
             if !d.pass { violations.append("FlagsExact: event dropped") }
-            // HyperOnlyWhileCapsHeld and HyperWheneverCapsHeld.
-            if d.addHyper != caps {
-                violations.append(caps ? "HyperWheneverCapsHeld" : "HyperOnlyWhileCapsHeld")
-            }
+            if d.addHyper && !caps { violations.append("HyperOnlyWhileCapsHeld") }
+            if caps && capsSeen && !d.addHyper { violations.append("HyperWheneverCapsHeld") }
         }
         return d
     }

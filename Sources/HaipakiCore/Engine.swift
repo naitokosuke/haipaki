@@ -6,8 +6,11 @@
 //
 // The engine only sees events that the event tap observes. Events that
 // happen while the tap is off, during Secure Event Input or while the
-// process is not running never reach it; the engine finds out about them
-// from the HID system state through `HardwareProbe`.
+// process is not running never reach it. Whether Caps Lock is held comes
+// from the F18 events it saw (`HeldNow` in the spec): macOS reports an F18
+// that the tap swallows as down in no key state. The engine goes back to
+// idle whenever it may have missed the F18 key-up, and finds out about other
+// missed input from the HID system state through `HardwareProbe`.
 
 /// What the engine reads from the HID system state.
 ///
@@ -16,9 +19,6 @@
 public protocol HardwareProbe {
     /// The current time.
     func now() -> Double
-    /// Whether F18 (Caps Lock after the hidutil remap) is physically down.
-    /// This is `HeldNow` in the spec.
-    func isF18Down() -> Bool
     /// The time of the last key-down event, auto-repeat included.
     func lastKeyDownTime() -> Double
     /// The time of the last flagsChanged event.
@@ -106,6 +106,9 @@ public struct Engine: Sendable {
     /// engine always gets here once every key is up.
     public var isIdle: Bool { hyper == .idle }
 
+    /// Whether Caps Lock is held, from the F18 events the tap saw (`HeldNow`).
+    var held: Bool { hyper != .idle }
+
     /// Handles one event that the tap observed.
     public mutating func handle(_ input: Input, _ probe: HardwareProbe) -> Decision {
         switch input {
@@ -141,13 +144,13 @@ public struct Engine: Sendable {
 
         case .keyDown, .keyRepeat, .modifier:
             // KeyDown / KeyRepeat / ModDown / ModUp: Pass, which spoils a tap.
-            let held = probe.isF18Down()
+            let hyper = held
             spoilTap()
-            return .deliver(hyper: held)
+            return .deliver(hyper: hyper)
 
         case .keyUp:
             // KeyUp: PassS(..., FALSE). A key-up spoils nothing.
-            return .deliver(hyper: probe.isF18Down())
+            return .deliver(hyper: held)
 
         case .synthetic:
             // Inject, hardened: deliver exactly as posted and leave the
@@ -157,17 +160,18 @@ public struct Engine: Sendable {
     }
 
     /// The app's 1 s timer.
-    /// Resync: Hyper goes back to idle when F18 is physically up.
-    public mutating func timerFired(_ probe: HardwareProbe) {
-        if hyper != .idle && !probe.isF18Down() {
-            hyper = .idle
-        }
+    /// Resync: Hyper goes back to idle while Secure Event Input is on, in
+    /// case the tap-disabled event that announces it was missed.
+    public mutating func timerFired(secureInput: Bool) {
+        if secureInput { hyper = .idle }
     }
 
-    /// The tap was disabled and is enabled again (TapReenable). The hardened
-    /// design keeps its state on purpose: a reset would drop the Escape of a
-    /// tap in progress, and the probe already covers what the tap missed.
-    public mutating func tapReenabled() {}
+    /// The tap was disabled, by a timeout (TapReenable) or by Secure Event
+    /// Input (SecureOn), and is enabled again. The F18 key-up may come or
+    /// have come while the tap cannot see it, so Hyper goes back to idle.
+    public mutating func tapReenabled() {
+        hyper = .idle
+    }
 
     // MARK: - Helpers
 

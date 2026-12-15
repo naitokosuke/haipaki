@@ -11,8 +11,9 @@
 (*   - posts Escape when F18 is tapped alone.                              *)
 (*                                                                         *)
 (* The environment can disable the tap (timeout), turn Secure Event Input  *)
-(* on (the tap then sees no key events at all), kill and restart the       *)
-(* process, and other processes can post key events at any time.          *)
+(* on (the tap is disabled by user input and then sees no key events at   *)
+(* all), kill and restart the process, and other processes can post key   *)
+(* events at any time.                                                     *)
 (* Hardened = FALSE models the first, naive design; it is expected to      *)
 (* violate the properties. Hardened = TRUE is the design that the Swift    *)
 (* code implements.                                                        *)
@@ -48,7 +49,8 @@ VARIABLES
     out,         \* what the tap delivered to the OS in the last step
     gCapsClean,  \* ghost: no other key or modifier went down or changed since
                  \* Caps Lock went down, and the tap window has not passed
-    gCapsSeen,   \* ghost: the tap saw the current Caps press go down
+    gCapsSeen,   \* ghost: the tap saw the current Caps press go down and
+                 \* has seen every event since
     gInjected    \* ghost: another process posted an event during this press
 
 vars == <<phys, env, hyper, capsExpired, capsDirty, osKeys, out,
@@ -62,10 +64,11 @@ Out(pass, flags, hyp, obs, post) ==
 
 Observing == env.running /\ env.tapOn /\ ~env.secure
 
-\* Whether the app treats Hyper as held when it sees an event.
-\* Naive: its own state. Hardened: the hardware key state of F18,
-\* read with CGEventSourceKeyState(.hidSystemState, kVK_F18).
-HeldNow == IF Hardened THEN phys.caps ELSE hyper /= "Idle"
+\* Whether the app treats Hyper as held when it sees an event: its own state,
+\* built from the F18 key-down and key-up events it swallows. macOS reports
+\* a swallowed F18 as down in no key state (CGEventSourceKeyState returns
+\* false for the whole press), so the app cannot read it back.
+HeldNow == hyper /= "Idle"
 
 TypeOK ==
     /\ phys \in [caps : BOOLEAN, keys : SUBSET Keys, mods : SUBSET Mods]
@@ -236,22 +239,25 @@ TapTimeout ==
                    gCapsClean, gInjected>>
 
 \* kCGEventTapDisabledByTimeout reaches the callback and the app re-enables
-\* the tap. The naive design resets its state here. The hardened design
-\* keeps it: the hardware key state and the event counters already cover
-\* what it missed, and a reset would drop the Escape of a tap that is in
-\* progress (TLC found this).
+\* the tap. The F18 key-up may have come while the tap was off, so both
+\* designs go back to idle.
 TapReenable ==
     /\ env.running /\ ~env.tapOn
     /\ env' = [env EXCEPT !.tapOn = TRUE]
-    /\ hyper' = IF Hardened THEN hyper ELSE "Idle"
+    /\ hyper' = "Idle"
     /\ out' = NoOut
     /\ UNCHANGED <<phys, capsExpired, capsDirty, osKeys, gCapsClean, gInjected>>
 
+\* Secure Event Input disables the tap with kCGEventTapDisabledByUserInput.
+\* The app re-enables it, but sees nothing until Secure Event Input ends.
+\* The hardened design goes back to idle here: the F18 key-up may come while
+\* it cannot see it.
 SecureOn ==
     /\ ~env.secure
     /\ env' = [env EXCEPT !.secure = TRUE]
+    /\ hyper' = IF Hardened /\ env.running THEN "Idle" ELSE hyper
     /\ out' = NoOut
-    /\ UNCHANGED <<phys, hyper, capsExpired, capsDirty, osKeys,
+    /\ UNCHANGED <<phys, capsExpired, capsDirty, osKeys,
                    gCapsClean, gInjected>>
 
 SecureOff ==
@@ -276,10 +282,11 @@ Restart ==
     /\ out' = NoOut
     /\ UNCHANGED <<phys, capsExpired, capsDirty, osKeys, gCapsClean, gInjected>>
 
-\* Hardened only: a 1 s timer compares the state with the hardware F18 state.
+\* Hardened only: a 1 s timer goes back to idle while Secure Event Input is on
+\* (IsSecureEventInputEnabled), in case the tap-disabled event was missed.
 Resync ==
     /\ Hardened
-    /\ env.running /\ hyper /= "Idle" /\ ~phys.caps
+    /\ env.running /\ env.secure /\ hyper /= "Idle"
     /\ hyper' = "Idle"
     /\ out' = NoOut
     /\ UNCHANGED <<phys, env, capsExpired, capsDirty, osKeys,
@@ -296,11 +303,12 @@ Step ==
     \/ Resync
 
 \* The ghost gCapsSeen follows from each step: the running process saw the
-\* current press go down. A restarted process cannot know about a press that
-\* began before it started (TLC found this too).
+\* current press go down and has seen every event since. A press that the tap
+\* stops seeing for a while (timeout, Secure Event Input, a crash) does not
+\* count as seen any more, even once the tap sees events again.
 SeenUpdate ==
     gCapsSeen' = CASE ~phys.caps /\ phys'.caps -> Observing
-                   [] ~env'.running            -> FALSE
+                   [] ~(env'.running /\ env'.tapOn /\ ~env'.secure) -> FALSE
                    [] OTHER                    -> gCapsSeen
 
 Next == Step /\ SeenUpdate
@@ -322,9 +330,12 @@ OSKeysMatchPhysical == osKeys = phys.keys
 HyperOnlyWhileCapsHeld == out.hyper => phys.caps
 
 \* Every keyboard event the tap sees while Caps Lock is held gets the Hyper
-\* flags.
+\* flags, as long as the tap has seen the whole press. A press that the tap
+\* stopped seeing gets no Hyper until Caps Lock is pressed again: the app
+\* cannot know whether it was released in between.
 HyperWheneverCapsHeld ==
-    (out.observed /\ out.pass \in {"key", "mod"} /\ phys.caps) => out.hyper
+    (out.observed /\ out.pass \in {"key", "mod"} /\ phys.caps /\ gCapsSeen)
+        => out.hyper
 
 \* Real modifiers are never dropped, and nothing else is ever added.
 FlagsExact ==

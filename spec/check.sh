@@ -67,10 +67,10 @@ for inv in NeverEscape NeverHyper NeverSyntheticWhileHeld; do
 done
 
 # 3. The naive design breaks these properties (see spec/README.md).
-for p in HyperOnlyWhileCapsHeld HyperWheneverCapsHeld EscapeOnlyOnCleanTap \
-         SyntheticUntouched EscapeOnObservedCleanTap ReturnsToIdle; do
+for p in HyperOnlyWhileCapsHeld EscapeOnlyOnCleanTap SyntheticUntouched \
+         ReturnsToIdle; do
   case $p in
-    EscapeOnObservedCleanTap|ReturnsToIdle) kind=PROPERTY ;;
+    ReturnsToIdle) kind=PROPERTY ;;
     *) kind=INVARIANT ;;
   esac
   { header FALSE; echo "$kind $p"; } > "$work/n.cfg"

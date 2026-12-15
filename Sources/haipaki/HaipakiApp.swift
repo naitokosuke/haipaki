@@ -1,5 +1,6 @@
 #if canImport(CoreGraphics)
 import ApplicationServices
+import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
 import HaipakiCore
@@ -50,10 +51,6 @@ func cgFlags(_ names: [Config.ModifierName]) -> CGEventFlags {
 /// real one.
 struct HIDProbe: HardwareProbe {
     func now() -> Double { ProcessInfo.processInfo.systemUptime }
-
-    func isF18Down() -> Bool {
-        CGEventSource.keyState(.hidSystemState, key: CGKeyCode(f18KeyCode))
-    }
 
     func lastKeyDownTime() -> Double {
         let t = now()
@@ -124,7 +121,7 @@ final class HaipakiApp {
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.updateTap()
-            self.engine.timerFired(self.probe)
+            self.engine.timerFired(secureInput: IsSecureEventInputEnabled())
         }
         RunLoop.main.add(timer, forMode: .common)
         RunLoop.main.run()
@@ -180,9 +177,14 @@ final class HaipakiApp {
     func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
-            // TapReenable.
+            // TapReenable, and SecureOn for .tapDisabledByUserInput.
             if let port = tap { CGEvent.tapEnable(tap: port, enable: true) }
             engine.tapReenabled()
+            if config.diagnostics {
+                logMessage(type == .tapDisabledByTimeout
+                    ? "event tap disabled by timeout, enabled again"
+                    : "event tap disabled by user input, enabled again")
+            }
             return Unmanaged.passUnretained(event)
         case .keyDown, .keyUp, .flagsChanged:
             break
@@ -256,7 +258,7 @@ final class HaipakiApp {
         let action = decision.pass ? (decision.addHyper ? "hyper" : "pass") : "swallow"
         let post = decision.post == .escape ? " post=escape" : ""
         logMessage("event \(kind) key=\(key) input=\(input) pid=\(pid) state=\(state) "
-            + "flags=0x\(flags) f18Down=\(probe.isF18Down()) -> \(action)\(post)")
+            + "flags=0x\(flags) held=\(!engine.isIdle) ->\(action)\(post)")
     }
 
     /// Posts an Escape key-down and key-up pair after the current callback
