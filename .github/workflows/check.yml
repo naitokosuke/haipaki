@@ -23,7 +23,7 @@ jobs:
   macos:
     # macOS runners use private-repository minutes at 10x, so this job only
     # builds the app.
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
